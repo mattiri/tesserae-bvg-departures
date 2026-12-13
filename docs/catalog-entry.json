@@ -1,0 +1,28 @@
+{
+  "id": "bvg_departures",
+  "name": "BVG, Departures",
+  "description": "Live departures with delays for Berlin and Brandenburg: a stop by name or number, the stops around an address, or chosen lines only. Each line may say where it has to be going or which station its route has to call at.",
+  "icon": "ph-bus",
+  "author": {
+    "name": "mattiri",
+    "github": "mattiri"
+  },
+  "tags": [
+    "transit"
+  ],
+  "kind": "widget",
+  "tesserae_compat": "1.x",
+  "official": false,
+  "screenshot_sizes": [
+    "lg",
+    "md",
+    "sm",
+    "xs"
+  ],
+  "release": {
+    "version": "0.4.0",
+    "tarball_url": "https://github.com/mattiri/tesserae-bvg-departures/archive/refs/tags/v0.4.0.tar.gz",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "source": "https://github.com/mattiri/tesserae-bvg-departures"
+}

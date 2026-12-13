@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# built for the upload into Tesserae; a release is a tag instead
+bvg_departures.zip

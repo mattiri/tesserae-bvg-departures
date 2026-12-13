@@ -1,0 +1,417 @@
+{
+  "tesserae_compat": "1.x",
+  "name": "BVG, Departures",
+  "version": "0.4.0",
+  "kind": "widget",
+  "description": "Live departures with delays for Berlin and Brandenburg (BVG): a stop by name or number, the stops around a place, or chosen lines only. Uses the same realtime data as the BVG app; no API key.",
+  "icon": "ph-bus",
+  "category": "transport",
+  "locales": [
+    "en",
+    "cs",
+    "da",
+    "de",
+    "es",
+    "fr",
+    "it",
+    "nl",
+    "pl",
+    "pt",
+    "sv"
+  ],
+  "supports": {
+    "sizes": [
+      "xs",
+      "sm",
+      "md",
+      "lg"
+    ]
+  },
+  "cell_options": [
+    {
+      "name": "place",
+      "type": "string",
+      "label": "Stop",
+      "placeholder": "S+U Alexanderplatz",
+      "default": "",
+      "help": "A stop by name or by its number, for example “S+U Alexanderplatz”, “Hauptbahnhof” or “900003201”, or an address such as “Musterweg 18, 12345 Berlin”. Separate several stops with commas. A station includes the bus stops and platforms that belong to it."
+    },
+    {
+      "name": "lines",
+      "type": "string",
+      "label": "Lines",
+      "placeholder": "U8 > Hermannstraße, S3 via Ostbahnhof",
+      "default": "",
+      "help": "One rule per line, separated by commas. A line on its own (“U8”) shows all of it. “M4 > Zingster Str.” keeps only the runs whose destination contains the text; separate several destinations with |. “S3 via Ostbahnhof” keeps the runs whose route calls there. Leave empty for every line."
+    },
+    {
+      "name": "count",
+      "type": "number",
+      "label": "How many",
+      "default": 3,
+      "help": "How many departures to show for each line and direction, side by side, delays included. With the layout “Departures in order” it is the number of rows. With “Next departure” it is what the line under the big time lists."
+    },
+    {
+      "name": "from",
+      "type": "string",
+      "label": "From",
+      "placeholder": "07:00",
+      "default": "",
+      "help": "Show departures from this time of day until the count is reached. Leave empty for “from now”. Once the time has passed today, the board starts from now."
+    },
+    {
+      "name": "layout",
+      "type": "select",
+      "label": "Layout",
+      "default": "line",
+      "help": "“By line” lists each line and direction with its next departures side by side. “Departures in order” lists single departures, soonest first. “Next departure” shows one departure large.",
+      "choices": [
+        {
+          "value": "line",
+          "label": "By line"
+        },
+        {
+          "value": "time",
+          "label": "Departures in order"
+        },
+        {
+          "value": "next",
+          "label": "Next departure"
+        }
+      ]
+    },
+    {
+      "name": "radius",
+      "type": "number",
+      "label": "Radius",
+      "default": 0,
+      "advanced": true,
+      "help": "In metres. Also shows, around the place, the nearest stop of each chosen line; without lines, the nearest stops altogether, up to four. 0 shows the named stops only. The place can be an address."
+    },
+    {
+      "name": "direction",
+      "type": "string",
+      "label": "Direction",
+      "placeholder": "Hermannstraße",
+      "default": "",
+      "advanced": true,
+      "help": "For lines without a rule of their own: only departures whose destination contains this text. Leave empty for all."
+    },
+    {
+      "name": "within",
+      "type": "number",
+      "label": "Within",
+      "default": 120,
+      "advanced": true,
+      "help": "How many minutes ahead to load. Raise it when “From” lies further ahead than this."
+    },
+    {
+      "name": "title",
+      "type": "string",
+      "label": "Title",
+      "placeholder": "Home stop",
+      "default": "",
+      "advanced": true,
+      "help": "Replaces the stop name at the top of the board."
+    }
+  ],
+  "render": {
+    "dither": "none",
+    "needs_network": true
+  },
+  "requires": [
+    "network:v6.bvg.transport.rest"
+  ],
+  "fragments": [
+    {
+      "id": "full",
+      "label": "Departure board",
+      "w": 320,
+      "h": 200,
+      "icon": "ph-bus"
+    },
+    {
+      "id": "next",
+      "label": "Next departure",
+      "w": 180,
+      "h": 120,
+      "icon": "ph-clock"
+    },
+    {
+      "id": "strip",
+      "label": "Lines strip",
+      "w": 320,
+      "h": 80,
+      "icon": "ph-rows"
+    }
+  ],
+  "data_schema": {
+    "color": "#007734",
+    "fields": [
+      {
+        "name": "title",
+        "type": "str",
+        "label": "Stop"
+      },
+      {
+        "name": "next_line",
+        "type": "str",
+        "label": "Next line"
+      },
+      {
+        "name": "next_time",
+        "type": "str",
+        "label": "Next departure"
+      },
+      {
+        "name": "next_delay",
+        "type": "num",
+        "label": "Delay",
+        "unit": "min"
+      },
+      {
+        "name": "departures",
+        "type": "arr",
+        "label": "Departures"
+      }
+    ],
+    "sample": {
+      "title": "S+U Alexanderplatz Bhf",
+      "title_custom": false,
+      "stops": [
+        {
+          "name": "S+U Alexanderplatz Bhf",
+          "distance": null
+        }
+      ],
+      "lines": [
+        "M4",
+        "S3",
+        "S7",
+        "U8"
+      ],
+      "now": "13:52",
+      "stamp": 1784087520,
+      "age_s": 20,
+      "from": "",
+      "from_active": false,
+      "live": true,
+      "stale": false,
+      "note": "",
+      "next_line": "U8",
+      "next_time": "13:53",
+      "next_delay": 1,
+      "departures": [
+        {
+          "line": "U8",
+          "product": "subway",
+          "color": "#224F86",
+          "text_color": "#FFFFFF",
+          "icon": "ph-subway",
+          "dir": "Hermannstraße",
+          "stop": "S+U Alexanderplatz Bhf",
+          "station": "S+U Alexanderplatz Bhf",
+          "via": "",
+          "t": "13:53",
+          "p": "13:52",
+          "when": "2026-07-10T13:53:00+01:00",
+          "ts": 1783687980,
+          "delay": 60,
+          "cancel": false,
+          "minutes": 0,
+          "distance": null
+        },
+        {
+          "line": "S3",
+          "product": "suburban",
+          "color": "#0066AD",
+          "text_color": "#FFFFFF",
+          "icon": "ph-train-simple",
+          "dir": "S Erkner Bhf",
+          "stop": "S+U Alexanderplatz Bhf",
+          "station": "S+U Alexanderplatz Bhf",
+          "via": "Ostbahnhof",
+          "t": "13:55",
+          "p": "13:55",
+          "when": "2026-07-10T13:55:00+01:00",
+          "ts": 1783688100,
+          "delay": 0,
+          "cancel": false,
+          "minutes": 0,
+          "distance": null
+        },
+        {
+          "line": "U8",
+          "product": "subway",
+          "color": "#224F86",
+          "text_color": "#FFFFFF",
+          "icon": "ph-subway",
+          "dir": "Wittenau",
+          "stop": "S+U Alexanderplatz Bhf",
+          "station": "S+U Alexanderplatz Bhf",
+          "via": "",
+          "t": "13:57",
+          "p": "13:57",
+          "when": "2026-07-10T13:57:00+01:00",
+          "ts": 1783688220,
+          "delay": 0,
+          "cancel": false,
+          "minutes": 0,
+          "distance": null
+        },
+        {
+          "line": "M4",
+          "product": "tram",
+          "color": "#C8102E",
+          "text_color": "#FFFFFF",
+          "icon": "ph-tram",
+          "dir": "Hohenschöhausen, Zingster Str.",
+          "stop": "S+U Alexanderplatz Bhf",
+          "station": "S+U Alexanderplatz Bhf",
+          "via": "",
+          "t": "13:59",
+          "p": "13:59",
+          "when": "2026-07-10T13:59:00+01:00",
+          "ts": 1783688340,
+          "delay": null,
+          "cancel": true,
+          "minutes": 0,
+          "distance": null
+        },
+        {
+          "line": "S7",
+          "product": "suburban",
+          "color": "#816DA6",
+          "text_color": "#FFFFFF",
+          "icon": "ph-train-simple",
+          "dir": "S Potsdam Hauptbahnhof",
+          "stop": "S+U Alexanderplatz Bhf",
+          "station": "S+U Alexanderplatz Bhf",
+          "via": "",
+          "t": "14:02",
+          "p": "14:02",
+          "when": "2026-07-10T14:02:00+01:00",
+          "ts": 1783688520,
+          "delay": 0,
+          "cancel": false,
+          "minutes": 0,
+          "distance": null
+        },
+        {
+          "line": "U8",
+          "product": "subway",
+          "color": "#224F86",
+          "text_color": "#FFFFFF",
+          "icon": "ph-subway",
+          "dir": "Hermannstraße",
+          "stop": "S+U Alexanderplatz Bhf",
+          "station": "S+U Alexanderplatz Bhf",
+          "via": "",
+          "t": "14:03",
+          "p": "14:03",
+          "when": "2026-07-10T14:03:00+01:00",
+          "ts": 1783688580,
+          "delay": 0,
+          "cancel": false,
+          "minutes": 0,
+          "distance": null
+        },
+        {
+          "line": "S3",
+          "product": "suburban",
+          "color": "#0066AD",
+          "text_color": "#FFFFFF",
+          "icon": "ph-train-simple",
+          "dir": "S Erkner Bhf",
+          "stop": "S+U Alexanderplatz Bhf",
+          "station": "S+U Alexanderplatz Bhf",
+          "via": "Ostbahnhof",
+          "t": "14:05",
+          "p": "14:05",
+          "when": "2026-07-10T14:05:00+01:00",
+          "ts": 1783688700,
+          "delay": 0,
+          "cancel": false,
+          "minutes": 0,
+          "distance": null
+        },
+        {
+          "line": "M4",
+          "product": "tram",
+          "color": "#C8102E",
+          "text_color": "#FFFFFF",
+          "icon": "ph-tram",
+          "dir": "Hohenschöhausen, Zingster Str.",
+          "stop": "S+U Alexanderplatz Bhf",
+          "station": "S+U Alexanderplatz Bhf",
+          "via": "",
+          "t": "14:07",
+          "p": "14:07",
+          "when": "2026-07-10T14:07:00+01:00",
+          "ts": 1783688820,
+          "delay": 0,
+          "cancel": false,
+          "minutes": 0,
+          "distance": null
+        },
+        {
+          "line": "U8",
+          "product": "subway",
+          "color": "#224F86",
+          "text_color": "#FFFFFF",
+          "icon": "ph-subway",
+          "dir": "Wittenau",
+          "stop": "S+U Alexanderplatz Bhf",
+          "station": "S+U Alexanderplatz Bhf",
+          "via": "",
+          "t": "14:09",
+          "p": "14:09",
+          "when": "2026-07-10T14:09:00+01:00",
+          "ts": 1783688940,
+          "delay": null,
+          "cancel": false,
+          "minutes": 0,
+          "distance": null
+        },
+        {
+          "line": "S3",
+          "product": "suburban",
+          "color": "#0066AD",
+          "text_color": "#FFFFFF",
+          "icon": "ph-train-simple",
+          "dir": "S Erkner Bhf",
+          "stop": "S+U Alexanderplatz Bhf",
+          "station": "S+U Alexanderplatz Bhf",
+          "via": "Ostbahnhof",
+          "t": "14:15",
+          "p": "14:15",
+          "when": "2026-07-10T14:15:00+01:00",
+          "ts": 1783689300,
+          "delay": null,
+          "cancel": false,
+          "minutes": 0,
+          "distance": null
+        },
+        {
+          "line": "S7",
+          "product": "suburban",
+          "color": "#816DA6",
+          "text_color": "#FFFFFF",
+          "icon": "ph-train-simple",
+          "dir": "S Potsdam Hauptbahnhof",
+          "stop": "S+U Alexanderplatz Bhf",
+          "station": "S+U Alexanderplatz Bhf",
+          "via": "",
+          "t": "14:18",
+          "p": "14:18",
+          "when": "2026-07-10T14:18:00+01:00",
+          "ts": 1783689480,
+          "delay": null,
+          "cancel": false,
+          "minutes": 0,
+          "distance": null
+        }
+      ]
+    }
+  }
+}
