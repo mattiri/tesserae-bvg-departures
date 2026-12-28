@@ -1,44 +1,36 @@
 # Submission to the community catalog
 
-What is left to do before this widget can be proposed for the Tesserae community
-catalog ([dmellok/tesserae-widgets](https://github.com/dmellok/tesserae-widgets)).
-Nothing here has been sent yet.
+The widget was proposed for the Tesserae community catalog
+([dmellok/tesserae-widgets](https://github.com/dmellok/tesserae-widgets)) on
+28 December 2026: [pull request #265](https://github.com/dmellok/tesserae-widgets/pull/265),
+for version 0.4.1. Until it is merged, the widget is not in the catalog.
 
-## Steps
+## What was done
 
-1. **Make the GitHub repository public.** The catalog downloads the source
-   archive of a release from
-   `https://github.com/mattiri/tesserae-bvg-departures`, so the repository has to
-   be readable by everyone. Check before that the repository and its history hold
-   nothing private.
-2. **Tag a release.** The version in `plugin.json` is `0.4.0`:
-
-   ```sh
-   git tag -a v0.4.0 -m "v0.4.0"
-   git push origin v0.4.0        # the mirror carries it on to GitHub
-   ```
-
-3. **Take the checksum of the archive of this tag**, and enter it in
-   [`catalog-entry.json`](catalog-entry.json) in place of the zeros:
+1. The GitHub repository `mattiri/tesserae-bvg-departures` was made public. The
+   catalog downloads the source archive of a release from there.
+2. Version 0.4.1 was tagged as `v0.4.1`; the mirror carried the tag on to GitHub.
+3. The checksum of the archive of that tag was taken and entered in
+   [`catalog-entry.json`](catalog-entry.json):
 
    ```sh
-   curl -sL https://github.com/mattiri/tesserae-bvg-departures/archive/refs/tags/v0.4.0.tar.gz \
+   curl -sL https://github.com/mattiri/tesserae-bvg-departures/archive/refs/tags/v0.4.1.tar.gz \
      | shasum -a 256
    ```
 
-4. **Check the archive.** It is what Tesserae installs: `plugin.json` has to be
-   at the root of the archive's single top-level folder, and `tests/`,
-   `tools/`, `docs/` and `screenshots/` should not be in it.
-5. **Look at the screenshots** in `screenshots/` once more: they have to show
-   the version that is being submitted.
-6. **Open a pull request** in `tesserae-widgets`:
-   - `widgets.json`: add the entry from `catalog-entry.json`.
-   - `screenshots/bvg_departures/`: `lg.png`, `md.png`, `sm.png` and `xs.png`
-     from this repository's `screenshots/`.
-   - The text below.
+4. The archive was checked. It is what Tesserae installs: `plugin.json` is at
+   the root of the archive's single top-level folder, and `tests/`, `tools/`,
+   `docs/` and `screenshots/` are not in it.
+5. The pull request holds the entry from `catalog-entry.json` in `widgets.json`,
+   `screenshots/bvg_departures/lg.png` from this repository's `screenshots/`,
+   and the text below.
 
-The widget's version has to be raised for every later change, and the catalog
-entry with it.
+## For a later version
+
+Raise the version in `plugin.json` and describe the change in `CHANGELOG.md`.
+Tag the new version, take the checksum of its archive, and enter both in
+`catalog-entry.json`. Then open a pull request in `tesserae-widgets` that
+updates the entry and, if the board changed, the screenshot.
 
 ## Stability
 
