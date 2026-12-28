@@ -42,11 +42,20 @@ entry with it.
 
 ## Stability
 
-The data comes from `v6.bvg.transport.rest`. It is run by volunteers, not by the
-BVG, and wraps an endpoint the BVG does not document. By the definitions in
-Tesserae's *Widget stability tiers* that is a **best-effort** widget: a break
-would affect many open-source projects at once, and the widget then shows its
-last board, marked “outdated”, until someone updates `server.py`.
+The data comes from the unofficial API [`v6.bvg.transport.rest`](https://v6.bvg.transport.rest/).
+It is not a service of the BVG. It is maintained by
+[derhuerst](https://github.com/derhuerst) as part of
+[transport.rest](https://github.com/public-transport/transport.rest); its source
+is [`derhuerst/bvg-rest`](https://github.com/derhuerst/bvg-rest) (ISC licence),
+and it wraps the interface of the BVG app, which the BVG does not document. The
+API documents itself at
+[`v6.bvg.transport.rest/api.html`](https://v6.bvg.transport.rest/api.html).
+
+By the definitions in Tesserae's *Widget stability tiers* that makes this a
+**best-effort** widget: it fails whenever that API fails, and it then shows its
+last board, marked “outdated”, until `server.py` is adapted to a change in the
+API. Questions about missing or wrong departures belong in
+[`derhuerst/bvg-rest/issues`](https://github.com/derhuerst/bvg-rest/issues).
 
 ## Text for the pull request
 
@@ -56,6 +65,11 @@ Initial submission: *BVG, Departures*, a widget that shows the next departures o
 Berlin's buses and trains with their delays, for a stop, for the stops around an
 address, or for chosen lines. A line may come with a rule for its destination or
 for a station its route has to call at.
+
+The data comes from the unofficial API `v6.bvg.transport.rest`, which
+[derhuerst](https://github.com/derhuerst) maintains in
+[`derhuerst/bvg-rest`](https://github.com/derhuerst/bvg-rest). It is not a
+service of the BVG; see *Stability* below.
 
 ### Networking + settings
 

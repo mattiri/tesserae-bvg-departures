@@ -15,6 +15,9 @@ Prepared for the community catalog.
   submission to the community catalog and the draft of its catalog entry.
 - `tools/build_zip.py`, `tools/screenshots.py` and `tools/write_strings.py`.
 - A sample board for the preview, with a delay, a cancelled run and a `via` row.
+- A note on where the data comes from: the unofficial API
+  `v6.bvg.transport.rest`, maintained by derhuerst in `derhuerst/bvg-rest`,
+  with links to its documentation and its repository.
 
 ### Changed
 

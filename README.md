@@ -85,12 +85,23 @@ be boarded in the direction the rule asks for. The S3 is listed under
 
 ## Notes
 
-- **Data source:** the API at `v6.bvg.transport.rest` is run by volunteers, not
-  by the BVG, and wraps an endpoint the BVG does not document. In the terms of
-  Tesserae's widget tiers that makes this a *best-effort* widget: dependable in
-  everyday use, but it fails whenever that API fails. The board then shows the
-  version loaded last for up to six hours, marked “outdated”. When nothing is
-  stored, a message appears.
+- **Data source, and who runs it:** the departures come from the unofficial API
+  at [`v6.bvg.transport.rest`](https://v6.bvg.transport.rest/). It is not a
+  service of the BVG: [derhuerst](https://github.com/derhuerst) maintains it as
+  part of the [transport.rest](https://github.com/public-transport/transport.rest)
+  project, and its source is
+  [`derhuerst/bvg-rest`](https://github.com/derhuerst/bvg-rest) (ISC licence).
+  It wraps the interface the BVG app uses, which the BVG does not document. The
+  API's own documentation is at
+  [`v6.bvg.transport.rest`](https://v6.bvg.transport.rest/api.html); questions
+  about missing or wrong data belong in
+  [the issues of `bvg-rest`](https://github.com/derhuerst/bvg-rest/issues), not
+  with the BVG.
+- **Stability:** because the API is unofficial, this is a *best-effort* widget
+  in the terms of Tesserae's widget tiers: dependable in everyday use, but it
+  fails whenever that API fails. The board then shows the version loaded last
+  for up to six hours, marked “outdated”. When nothing is stored, a message
+  appears.
 - **Requests:** the Tesserae server calls the API, not the display. Answers are
   reused for a minute. For `via`, the route of each run is looked up once and
   remembered for twelve hours, so the first build takes a few seconds.

@@ -86,13 +86,24 @@ gezeigt, egal an welchem Ende der Linie sie hält.
 
 ## Hinweise
 
-- **Datenquelle:** Die Schnittstelle `v6.bvg.transport.rest` wird von
-  Freiwilligen betrieben, nicht von der BVG, und kapselt eine von der BVG nicht
-  dokumentierte Adresse. Nach den Stufen von Tesserae für Widgets ist es damit
-  ein „Best-effort“-Widget: im Alltag zuverlässig, aber es fällt aus, wann immer
-  diese Schnittstelle ausfällt. Dann zeigt die Tafel die zuletzt geladene
-  Version bis zu sechs Stunden lang, gekennzeichnet mit „veraltet“. Ist nichts
-  gespeichert, erscheint eine Meldung.
+- **Datenquelle und wer sie betreibt:** Die Abfahrten stammen aus der
+  inoffiziellen Schnittstelle
+  [`v6.bvg.transport.rest`](https://v6.bvg.transport.rest/). Sie ist kein
+  Angebot der BVG: [derhuerst](https://github.com/derhuerst) pflegt sie im
+  Projekt [transport.rest](https://github.com/public-transport/transport.rest),
+  der Quellcode liegt in
+  [`derhuerst/bvg-rest`](https://github.com/derhuerst/bvg-rest) (ISC-Lizenz).
+  Sie kapselt die Schnittstelle, die die BVG-App nutzt, und die die BVG nicht
+  dokumentiert. Die eigene Dokumentation der Schnittstelle liegt unter
+  [`v6.bvg.transport.rest`](https://v6.bvg.transport.rest/api.html); Fragen zu
+  fehlenden oder falschen Daten gehören in
+  [die Fehlerberichte zu `bvg-rest`](https://github.com/derhuerst/bvg-rest/issues),
+  nicht zur BVG.
+- **Stabilität:** Weil die Schnittstelle inoffiziell ist, gilt das Widget nach
+  den Stufen von Tesserae als „Best-effort“: im Alltag zuverlässig, aber es
+  fällt aus, wann immer diese Schnittstelle ausfällt. Dann zeigt die Tafel die
+  zuletzt geladene Version bis zu sechs Stunden lang, gekennzeichnet mit
+  „veraltet“. Ist nichts gespeichert, erscheint eine Meldung.
 - **Anfragen:** Der Tesserae-Server ruft die Schnittstelle ab, nicht das
   Display. Antworten werden eine Minute lang wiederverwendet. Bei „via“ wird der
   Fahrverlauf jeder Fahrt einmal abgefragt und zwölf Stunden lang gemerkt; der
