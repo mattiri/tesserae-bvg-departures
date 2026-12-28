@@ -9,6 +9,7 @@ Run from a Tesserae checkout with this repository under plugins/bvg_departures:
 
 from __future__ import annotations
 
+import copy
 import importlib.util
 import json
 import re
@@ -25,6 +26,12 @@ from flask.testing import FlaskClient
 _PLUGIN = Path(__file__).resolve().parents[1]
 _manifest = json.loads((_PLUGIN / "plugin.json").read_text(encoding="utf-8"))
 _ID = "bvg_departures"
+
+
+def _sample() -> dict:
+    return _manifest["data_schema"]["sample"]
+
+
 _STOP = {
     "type": "stop",
     "id": "900900005",
@@ -114,6 +121,88 @@ def test_widget_renders(client: FlaskClient, size: str, locale: str) -> None:
     assert response.status_code == 200
     body = response.get_data(as_text=True)
     assert f'data-plugin="{_ID}"' in body
+
+
+# ------------------------------------------------------ drawn, not just served
+
+
+def _draw(app: Any, board: dict, query: str, viewport: dict[str, int]) -> Any:
+    """Render the widget in a browser with ``board`` as its data and return
+    what the page shows; the marks are in the widget's shadow root."""
+    import threading
+
+    playwright_sync = pytest.importorskip("playwright.sync_api").sync_playwright
+    from werkzeug.serving import make_server
+
+    plugin = app.config["PLUGIN_REGISTRY"].get(_ID)
+    assert plugin is not None and plugin.server_module is not None
+    own_fetch = plugin.server_module.fetch
+    plugin.server_module.fetch = lambda options, settings, *, ctx: dict(board)
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with playwright_sync() as playwright:
+            browser = playwright.chromium.launch()
+            page = browser.new_page(viewport=viewport)
+            try:
+                page.goto(
+                    f"http://127.0.0.1:{server.server_port}/_test/render?{_ID and query}",
+                    wait_until="networkidle",
+                )
+                page.evaluate("async () => { await document.fonts.ready; }")
+                page.wait_for_timeout(500)
+                return page.evaluate(
+                    """() => {
+                        for (const element of document.querySelectorAll("*")) {
+                            if (!element.shadowRoot) continue;
+                            const widget = element.shadowRoot.querySelector(".w");
+                            if (!widget) continue;
+                            const box = widget.getBoundingClientRect();
+                            return {
+                                text: widget.textContent.replace(/\\s+/g, " ").trim(),
+                                inside: [...widget.querySelectorAll(".bv-mark")].every((mark) => {
+                                    const at = mark.getBoundingClientRect();
+                                    return at.left >= box.left - 1 && at.right <= box.right + 1;
+                                }),
+                                overflows: widget.scrollWidth > widget.clientWidth + 1
+                                    || widget.scrollHeight > widget.clientHeight + 1,
+                            };
+                        }
+                        return null;
+                    }"""
+                )
+            finally:
+                browser.close()
+    finally:
+        plugin.server_module.fetch = own_fetch
+        server.shutdown()
+
+
+@pytest.mark.parametrize(
+    ("query", "viewport"),
+    [
+        ("size=xs", {"width": 180, "height": 180}),
+        ("size=md&fragment=next", {"width": 180, "height": 120}),
+        ("size=md&w=380&h=120", {"width": 380, "height": 120}),
+        ("size=sm", {"width": 380, "height": 240}),
+    ],
+)
+def test_an_outdated_board_says_so_at_every_size(app: Any, query: str, viewport: dict) -> None:
+    board = copy.deepcopy(_sample())
+    board["stale"] = True
+    shown = _draw(app, board, f"plugin={_ID}&locale=en&{query}", viewport)
+    assert shown is not None and "outdated" in shown["text"]
+    assert shown["inside"] and not shown["overflows"]
+
+
+def test_a_note_is_shown_beside_departures(app: Any) -> None:
+    board = copy.deepcopy(_sample())
+    board["notes"] = ["SOME_STOPS_FAILED"]
+    board["note"] = "Some stops could not be loaded."
+    shown = _draw(app, board, f"plugin={_ID}&locale=en&size=md", {"width": 640, "height": 400})
+    assert shown is not None and "Some stops could not be loaded." in shown["text"]
+    shown = _draw(app, board, f"plugin={_ID}&locale=de&size=md", {"width": 640, "height": 400})
+    assert shown is not None and "Einige Haltestellen" in shown["text"]
 
 
 def test_fetch_finds_the_stop_and_its_departures(tmp_path: Path, server: Any) -> None:

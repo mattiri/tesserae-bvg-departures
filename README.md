@@ -48,7 +48,8 @@ Italian, Polish, Portuguese, Spanish and Swedish.
 | `M4 > Zingster Str.` | the runs whose destination contains the text; several destinations are separated by `\|` |
 | `S3 via Ostbahnhof` | the runs whose route calls at that station, whatever their destination (`über` works as well as `via`) |
 
-A line without a rule of its own uses the option **Direction**.
+A line without a rule of its own uses the option **Direction**; where no lines
+are given, **Direction** counts for the whole board.
 
 **Example.** From an address to a station that lies on the way rather than at the
 end of the line:
@@ -78,6 +79,9 @@ be boarded in the direction the rule asks for. The S3 is listed under
 - The time, the delay in minutes beside it, and the planned time struck through.
 - Cancelled departures struck through, marked “cancelled”.
 - At the top right, when the data was current.
+- Under the title, what the server has to say about the board: a stop that could
+  not be loaded, or routes that could not be checked. A small cell and a strip
+  show these as marks under the departures.
 
 | `md` | `sm` |
 | --- | --- |
@@ -100,8 +104,8 @@ be boarded in the direction the rule asks for. The S3 is listed under
 - **Stability:** because the API is unofficial, this is a *best-effort* widget
   in the terms of Tesserae's widget tiers: dependable in everyday use, but it
   fails whenever that API fails. The board then shows the version loaded last
-  for up to six hours, marked “outdated”. When nothing is stored, a message
-  appears.
+  for up to six hours, marked “outdated” at every size. When nothing is stored, a
+  message appears.
 - **Requests:** the Tesserae server calls the API, not the display. Answers are
   reused for a minute. For `via`, the route of each run is looked up once and
   remembered for twelve hours, so the first build takes a few seconds.

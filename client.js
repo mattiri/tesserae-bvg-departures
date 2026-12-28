@@ -3,7 +3,8 @@
 // The body archetype changes with the cell size, because the shape of what
 // is useful changes:
 //
-//   xs  .stat-body  the next departure: line badge and time.
+//   xs  .stat-body  the next departure: line badge and time, and under it a
+//                   mark where the board is outdated or has something to say.
 //   sm  .list-body  one row per line and direction, each with as many of its
 //                   next times as fit, side by side.
 //   md  .list-body  the same, on one line per row where the width allows.
@@ -81,6 +82,9 @@ const MESSAGE_KEY = {
   "At least one of these lines has no stop within that radius.": "note_line_not_in_radius",
   "Where the trains and buses are going could not be checked right now.": "note_trips_failed",
 };
+
+// The English words of a note, for the fallback of t(); the notes arrive as keys.
+const NOTE_TEXT = Object.fromEntries(Object.entries(MESSAGE_KEY).map(([text, key]) => [key, text]));
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -165,17 +169,81 @@ function timeCell(departure, next = false, t = (_key, fallback) => fallback) {
 
 // Which stop a departure leaves from. Only shown when the board covers more
 // than one station; with one stop it would repeat on every row. The board's
-// own station carries no label, another stop says how far away it is.
+// own station carries no label, a stop found around an address says how far
+// away it is, and a stop named in the cell is named without a distance.
 function stopLabel(departure, show) {
   if (!show || !departure.stop) return "";
-  const metres = Number(departure.distance);
+  // A stop named in the cell has no distance at all (null), which must not
+  // count as "no distance to show, so no label" the way 0 m does.
+  const metres = departure.distance === null || departure.distance === undefined ? NaN : Number(departure.distance);
   if (Number.isFinite(metres) && metres <= 0) return "";
-  const distance = Number.isFinite(metres) ? ` · ${Math.round(metres)} m` : "";
+  const distance = Number.isFinite(metres) && metres > 0 ? ` · ${Math.round(metres)} m` : "";
   return `<span class="bv-stop">${escapeHtml(departure.stop)}${distance}</span>`;
 }
 
+// What has to be read wherever the board is shown: that it is outdated (its
+// times may have gone by), and what the server says about it, such as a stop
+// that could not be loaded. They are drawn as marks of their own under the
+// board, in a small cell, in a strip and in the fragments; where there is a
+// title bar it says "outdated" beside the time.
+// The server names a note by its own key; the widget's texts have theirs.
+const NOTE_KEY = {
+  SOME_STOPS_FAILED: "note_some_failed",
+  LINE_NOT_IN_RADIUS: "note_line_not_in_radius",
+  TRIPS_FAILED: "note_trips_failed",
+};
+
+// The notes as the widget's keys. A board from before the server sent keys
+// carries one English text instead.
+function noteKeys(data) {
+  if (Array.isArray(data.notes)) {
+    return data.notes.map((key) => NOTE_KEY[key]).filter(Boolean);
+  }
+  return data.note && MESSAGE_KEY[data.note] ? [MESSAGE_KEY[data.note]] : [];
+}
+
+function staleMark(t) {
+  return `<span class="bv-mark is-stale"><i class="ph-bold ph-warning-circle"></i>${escapeHtml(t("outdated", "outdated"))}</span>`;
+}
+
+function noteMark(key, t) {
+  return `<span class="bv-mark"><i class="ph-bold ph-info"></i>${escapeHtml(t(key, NOTE_TEXT[key] || key))}</span>`;
+}
+
+// The width of a mark in ems of its own font size: its words in the caption's
+// bold type, the icon and the space between them.
+function markEm(text) {
+  return 0.5 * String(text).length + 1.8;
+}
+
+// The outdated mark alone: for a board with no departures, whose notes are
+// its text already.
+function staleBlock(data, t) {
+  return data.stale ? `<div class="bv-marks">${staleMark(t)}</div>` : "";
+}
+
+// The marks in their order: the outdated one first, then the notes. A title
+// bar that shows the time says "outdated" itself, so ``stale`` is false there.
+function markList(data, t, stale = true) {
+  const list = [];
+  if (stale && data.stale) {
+    const text = t("outdated", "outdated");
+    list.push({ html: staleMark(t), em: markEm(text) });
+  }
+  for (const key of noteKeys(data)) {
+    const text = t(key, NOTE_TEXT[key] || key);
+    list.push({ html: noteMark(key, t), em: markEm(text) });
+  }
+  return list;
+}
+
+function marksBlock(data, t, stale = true) {
+  const list = markList(data, t, stale);
+  return list.length ? `<div class="bv-marks">${list.map((mark) => mark.html).join("")}</div>` : "";
+}
+
 // The next departure, big: what xs and sm are made of.
-function heroBlock(first, rest, size, t, count = 3) {
+function heroBlock(first, rest, size, t, count = 3, marks = "") {
   const time = first.cancel
     ? `<s>${escapeHtml(first.p || first.t)}</s>`
     : `<b>${escapeHtml(first.t)}</b>${delayTag(first)}`;
@@ -197,15 +265,17 @@ function heroBlock(first, rest, size, t, count = 3) {
       ${size === "xs" ? "" : `<div class="bv-hero-dir">${escapeHtml(label(first, t))}</div>`}
       ${cancelled}
       ${then}
+      ${marks}
     </div>`;
 }
 
-function emptyBlock(text, icon = "ph-clock", colour = "var(--text-muted)") {
+function emptyBlock(text, icon = "ph-clock", colour = "var(--text-muted)", marks = "") {
   return `
     <div class="w-body stat-body">
       <div class="bv-hero">
         <i class="ph-bold ${icon} bv-hero-icon" style="color:${colour}"></i>
         <p class="u-muted bv-empty">${escapeHtml(text)}</p>
+        ${marks}
       </div>
     </div>`;
 }
@@ -281,7 +351,7 @@ function rowRoom(ctx, alone) {
 // The room the stop's label needs at the end of a row, in body ems.
 function stopEm(row, showStop) {
   if (!showStop || !row.stop) return 0;
-  const metres = Number(row.distance);
+  const metres = row.distance === null || row.distance === undefined ? NaN : Number(row.distance);
   const digits = Number.isFinite(metres) && metres > 0 ? String(Math.round(metres)).length + 5 : 0;
   return 0.3 * (String(row.stop).length + digits) + 0.45;
 }
@@ -386,18 +456,43 @@ function rowsThatFit(ctx, hasTitle, heights) {
 // The strip: one group per line, each its badge and its next departures. A
 // strip is flat, so its type scales with the height of the cell, and only
 // the groups that fit at that size are drawn.
-function stripBlock(plan, t) {
-  return `<div class="w-body bv-strip" style="font-size:${plan.base}px">${plan.lines.map(({ list, times }) => `
-    <div class="bv-strip-group">${badge(list[0])}${times.map((row, i) => timeCell(row, i === 0, t)).join("")}</div>`).join("")}</div>`;
+function stripBlock(plan) {
+  const marks = plan.marks;
+  return `<div class="w-body bv-strip${marks ? " has-marks" : ""}" style="font-size:${plan.base}px">${marks}${plan.lines.map(({ list, times }) => `
+    <div class="bv-strip-group">${badge(list[0])}${times.map((row, i) => timeCell(row, i === 0, plan.t)).join("")}</div>`).join("")}</div>`;
 }
 
-function stripPlan(ctx, groups) {
+// The strip: one group per line, each its badge and its next departures. A
+// strip is flat, so its type scales with the height of the cell, and only
+// the groups that fit at that size are drawn. The marks come first: that the
+// board is outdated and the first note always have room, the other notes as
+// long as they leave room for a line; those that don't are counted.
+function stripPlan(ctx, groups, t, marks = [], vital = 1) {
   const { w, h, pad } = cellMetrics(ctx);
   const base = Math.min(28, Math.max(14, 0.2 * h));
-  const inner = w - 2 * pad;
+  const room = w - 2 * pad;
+  // A mark is drawn a little smaller than the strip's own type.
+  const scale = Math.max(12 / base, 0.8);
+  const lead = [];
+  let leadEm = 0;
+  for (const [index, mark] of marks.entries()) {
+    // That the board is outdated, and the first note, are always shown. The
+    // other notes only while the marks take up to 70 % of the strip, so that
+    // a line has room beside them.
+    if (index >= vital && leadEm + mark.em > 0.7 * room / base / scale) break;
+    lead.push(mark);
+    leadEm += mark.em;
+  }
+  const rest = marks.length - lead.length;
+  if (rest) {
+    const text = moreText(rest, t);
+    lead.push({ html: `<span class="bv-mark">${escapeHtml(text)}</span>`, em: markEm(text) });
+    leadEm += markEm(text);
+  }
+  const inner = Math.max(room * 0.4, room - leadEm * base * scale);
   // A departure with a delay shows a tag and the planned time as well.
   const width = (row) => TIME_EM * (isDelayed(row) ? 1.9 : 1);
-  let best = { base, lines: [] };
+  let best = { base, lines: [], t, marks: lead.map((mark) => mark.html).join("") };
   for (const perLine of [2, 1]) {
     const lines = [];
     let used = 0;
@@ -410,8 +505,8 @@ function stripPlan(ctx, groups) {
       lines.push({ list, times });
       used += gap + size;
     }
-    if (lines.length >= Math.min(groups.length, 2)) return { base, lines };
-    if (lines.length > best.lines.length) best = { base, lines };
+    if (lines.length >= Math.min(groups.length, 2)) return { ...best, lines };
+    if (lines.length > best.lines.length) best = { ...best, lines };
   }
   return best;
 }
@@ -448,6 +543,19 @@ function stackRow(row) {
 // takes off more, so it is safe to repeat.
 function fit(shadow, t, narrow) {
   const clipped = (element) => element.scrollWidth > element.clientWidth + 1;
+  // A strip is one line: where it is wider than the cell, its type steps down
+  // until it isn't, or down to 12 px.
+  const strip = shadow.querySelector(".bv-strip");
+  if (strip) {
+    for (let step = 0; step < 10 && clipped(strip); step++) {
+      const size = parseFloat(getComputedStyle(strip).fontSize);
+      if (size <= 12) break;
+      strip.style.fontSize = `${Math.max(12, Math.floor(size * 0.9))}px`;
+    }
+    // Still too wide: the lines at the end go, so that nothing is cut off.
+    const groups = [...strip.querySelectorAll(".bv-strip-group")];
+    while (clipped(strip) && groups.length) groups.pop().remove();
+  }
   const hero = shadow.querySelector(".bv-hero-main");
   if (hero) {
     for (let step = 0; step < 10 && clipped(hero); step++) {
@@ -600,7 +708,7 @@ function titleBar(data, t, narrow = false, shortTitle = false) {
   if (data.from_active && data.from) meta.push(`${t("from", "from")} ${escapeHtml(data.from)}`);
   // A narrow title bar has room for the time alone, not the words around it.
   if (data.now) meta.push(narrow ? escapeHtml(data.now) : `${t("as_of", "as of")} ${escapeHtml(data.now)}`);
-  if (data.stale) meta.push(t("outdated", "outdated"));
+  if (data.stale) meta.push(`<span class="bv-stale-word">${escapeHtml(t("outdated", "outdated"))}</span>`);
   return `
     <div class="w-title">
       <i class="ph-bold ${first ? iconClass(first) : "ph-bus"}" style="color:var(--accent-4)"></i>
@@ -621,6 +729,34 @@ function shell(body, size, extra = "") {
 const STYLE = `
   :host { font-family: inherit; }
   .w-title-meta { white-space: nowrap; }
+  .bv-stale-word { color: var(--accent-1); font-weight: var(--fw-bold); }
+
+  /* Marks under a board: that it is outdated, and what the server says about
+     it. Shown at every size, in the strip and in the fragments too, because
+     old departures must never look like current ones. */
+  .bv-marks {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2em 0.9em;
+    padding: 0 var(--space-3);
+    min-width: 0;
+  }
+  .stat-body .bv-marks { justify-content: center; padding: 0; }
+  .bv-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28em;
+    font-size: var(--fs-caption);
+    font-weight: var(--fw-bold);
+    line-height: var(--lh-snug);
+    color: var(--text-muted);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .bv-mark .ph-bold { font-size: 1.15em; line-height: 1; flex: 0 0 auto; }
+  .bv-mark.is-stale { color: var(--accent-1); }
 
   /* Line signet. The fill is the line's own colour, set inline. */
   .bv-badge {
@@ -815,6 +951,12 @@ const STYLE = `
     font-size: clamp(14px, 20cqh, 28px);
   }
   .bv-strip-group { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+  /* With a mark in it the strip starts at the left, so that what doesn't fit
+     is cut at its end and not at both ends. */
+  .bv-strip.has-marks { justify-content: flex-start; }
+  .bv-strip .bv-marks { flex-direction: row; flex-wrap: nowrap; padding: 0; flex: 0 0 auto; }
+  .bv-strip .bv-mark { font-size: max(12px, 0.8em); white-space: nowrap; }
+  .size-xs .bv-mark, .stat-body .bv-mark { font-size: var(--fs-caption); }
 `;
 
 export default async function render(shadow, ctx) {
@@ -850,11 +992,15 @@ export default async function render(shadow, ctx) {
   const first = departures.find((row) => !row.cancel) ?? departures[0];
 
   if (!departures.length) {
-    const text = data.note ? t(MESSAGE_KEY[data.note], data.note) : t("no_departures", "No departures in the time window");
+    // A note says why the board is empty where the server named a reason.
+    const notes = noteKeys(data);
+    const text = notes.length
+      ? notes.map((key) => t(key, NOTE_TEXT[key] || key)).join(" ")
+      : t("no_departures", "No departures in the time window");
     shadow.innerHTML = shell(
       flat
-        ? `<div class="w-body bv-flat"><p class="u-muted bv-empty">${escapeHtml(text)}</p></div>`
-        : `${size === "xs" ? "" : titleBar(data, t)}${emptyBlock(text)}`,
+        ? `<div class="w-body bv-flat"><p class="u-muted bv-empty">${escapeHtml(text)}</p></div>${staleBlock(data, t)}`
+        : `${size === "xs" ? "" : titleBar(data, t)}${emptyBlock(text, "ph-clock", "var(--text-muted)", staleBlock(data, t))}`,
       size,
     );
     await settle(shadow, t);
@@ -876,7 +1022,7 @@ export default async function render(shadow, ctx) {
   // Fragments: the canvas editor can place one part of the widget on its
   // own. Each paints self-contained, filling its box, with no title bar.
   if (fragment === "next") {
-    shadow.innerHTML = shell(`<div class="w-body stat-body">${heroBlock(first, departures, "sm", t)}</div>`, "sm");
+    shadow.innerHTML = shell(`<div class="w-body stat-body">${heroBlock(first, departures, "sm", t, 3, marksBlock(data, t))}</div>`, "sm");
     await settle(shadow, t);
     return;
   }
@@ -891,7 +1037,9 @@ export default async function render(shadow, ctx) {
       if (!lines.has(row.line)) lines.set(row.line, []);
       lines.get(row.line).push(row);
     }
-    shadow.innerHTML = shell(stripBlock(stripPlan(ctx, [...lines.values()]), t), "md");
+    const marks = markList(data, t);
+    shadow.innerHTML = shell(stripBlock(stripPlan(ctx, [...lines.values()], t, marks, data.stale ? 2 : 1)), "md");
+    await settle(shadow, t);
     return;
   }
 
@@ -899,7 +1047,7 @@ export default async function render(shadow, ctx) {
   // what a cell asks for with the "next" layout.
   if (size === "xs" || cellOptions.layout === "next") {
     shadow.innerHTML = shell(
-      `${size === "xs" ? "" : titleBar(data, t)}<div class="w-body stat-body">${heroBlock(first, departures, size, t, count)}</div>`,
+      `${size === "xs" ? "" : titleBar(data, t)}<div class="w-body stat-body">${heroBlock(first, departures, size, t, count, marksBlock(data, t))}</div>`,
       size,
     );
     await settle(shadow, t);
@@ -914,11 +1062,12 @@ export default async function render(shadow, ctx) {
   const narrow = w > 0 && rowRoom(ctx, false) - TIME_EM * base < 13 * CHAR_EM * base;
   const planFor = (list) => planRow(ctx, list, chronological ? 1 : count, narrow, showStop, t);
   const rows = chronological ? departures.map((row) => [row]) : groups;
+  const marks = marksBlock(data, t, false);
   const fitting = rowsThatFit(ctx, true, rows.map((list) => rowEm(planFor(list), showStop)));
   const shown = Math.max(1, Math.min(rows.length, fitting));
   const hidden = rows.length - shown;
   shadow.innerHTML = shell(
-    `${titleBar(data, t, narrow, w > 0 && w < 700)}<div class="w-body list-body bv-rows" data-total="${rows.length}">${
+    `${titleBar(data, t, narrow, w > 0 && w < 700)}${marks}<div class="w-body list-body bv-rows" data-total="${rows.length}">${
       chronological
         ? timeRows(departures.slice(0, shown), planFor, showStop, t)
         : lineRows(groups.slice(0, shown), planFor, showStop, t)

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import contextlib
+import contextvars
 import hashlib
 import json
 import re
@@ -46,6 +47,7 @@ BOARD_TTL_S = 60
 LOOKUP_TTL_S = 7 * 24 * 3600
 NEARBY_TTL_S = 12 * 3600
 TRIP_TTL_S = 12 * 3600
+SWEEP_EVERY_S = 3600
 # A name that matched nothing is asked about again soon, in case it was a
 # slip of the keyboard, but not on every single render.
 MISS_TTL_S = 300
@@ -355,7 +357,12 @@ def _lookup_read(cache: Path, fresh: bool) -> dict[str, Any] | None:
         if recent.get("error"):
             raise UpstreamError(str(recent["error"]))
         return recent
-    return _cache_read(cache, LOOKUP_TTL_S)
+    found = _cache_read(cache, LOOKUP_TTL_S)
+    # The file of a miss outlives the five minutes it is remembered for. It is
+    # no find, and the API is asked again.
+    if found is not None and found.get("error"):
+        return None
+    return found
 
 
 def _get_json(path: str, timeout: float = HTTP_TIMEOUT_S) -> Any:
@@ -392,11 +399,20 @@ def _message(err: UpstreamError) -> str:
 
 
 def _in_parallel(items: list[Any], work: Any) -> list[Any]:
-    """``work`` for every item, a few at a time, in the order of ``items``."""
+    """``work`` for every item, a few at a time, in the order of ``items``.
+
+    A worker thread starts with an empty context, so the caller's context is
+    copied into each one. That is how the host's network rules, which it keeps
+    in a context variable, hold for the requests made here."""
     if not items:
         return []
+    # A context can be entered by one thread at a time only, so every item
+    # gets a copy of its own, taken here where the caller's values are in force.
+    contexts = [contextvars.copy_context() for _ in items]
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(items))) as pool:
-        return list(pool.map(work, items))
+        return list(
+            pool.map(lambda pair: pair[0].run(work, pair[1]), zip(contexts, items, strict=True))
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -735,6 +751,26 @@ def _records(stop: dict[str, Any], payload: Any, now_ts: float | None) -> list[d
     return out
 
 
+def _sweep_trips(data_dir: Path) -> None:
+    """Remove the routes that have outlived TRIP_TTL_S, at most once an hour,
+    so that a board with a ``via`` rule doesn't collect files without end."""
+    marker = data_dir / "trips_swept"
+    try:
+        if time.time() - marker.stat().st_mtime < SWEEP_EVERY_S:
+            return
+    except OSError:
+        pass
+    now = time.time()
+    for path in data_dir.glob("trip_*.json*"):
+        try:
+            if now - path.stat().st_mtime >= TRIP_TTL_S:
+                path.unlink()
+        except OSError:
+            continue
+    with contextlib.suppress(OSError):
+        marker.write_text(str(int(now)), encoding="utf-8")
+
+
 def _trip_stops(trip_id: str, data_dir: Path, fresh: bool) -> list[dict[str, str]] | None:
     """The stops of one trip, in order: ``[{"id": ..., "station": ...}]``.
     None when the trip can't be looked up."""
@@ -821,10 +857,13 @@ def _apply_rules(
     fresh: bool,
     deadline: float | None = None,
 ) -> tuple[list[dict[str, Any]], set[str], str]:
-    """The records that pass their line's rule. Each record belongs to the
-    first rule for its line. Returns the records, the lines that kept at
-    least one departure, and a note if routes couldn't be checked."""
+    """The records that pass their line's rule, or the direction where there
+    are no rules. Each record belongs to the first rule for its line. Returns
+    the records, the lines that kept at least one departure, and a note if
+    routes couldn't be checked."""
     if not rules:
+        if want_dir:
+            records = [row for row in records if want_dir in row["dir"].casefold()]
         return records, set(), ""
     out: list[dict[str, Any]] = []
     kept: set[str] = set()
@@ -841,7 +880,7 @@ def _apply_rules(
             candidates = len(rows)
             rows, checked, failed = _via_rows(rows, rule["via"], count, data_dir, fresh, deadline)
             if candidates and checked == failed:
-                note = MSG["TRIPS_FAILED"]
+                note = "TRIPS_FAILED"
             for row in rows:
                 row["via"] = _clean(rule["via"])
         else:
@@ -893,6 +932,7 @@ def _fetch(options: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
     data_dir = Path(ctx.get("data_dir") or ".")
     data_dir.mkdir(parents=True, exist_ok=True)
     fresh = bool(ctx.get("fresh"))
+    _sweep_trips(data_dir)
     # Looking up where trips are going must not hold up the board for long.
     deadline = time.monotonic() + TRIP_BUDGET_S
 
@@ -998,9 +1038,9 @@ def _fetch(options: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
     )
     notes = []
     if failed:
-        notes.append(MSG["SOME_STOPS_FAILED"])
+        notes.append("SOME_STOPS_FAILED")
     if without_stop:
-        notes.append(MSG["LINE_NOT_IN_RADIUS"])
+        notes.append("LINE_NOT_IN_RADIUS")
     if note:
         notes.append(note)
 
@@ -1018,7 +1058,10 @@ def _fetch(options: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
         # Whether any shown departure carries a realtime prediction.
         "live": any(row["delay"] is not None or row["cancel"] for row in departures),
         "stale": any(board.get("stale") for board in boards),
-        "note": " ".join(notes),
+        # The notes as keys, for the widget's own words for them; "note" is
+        # the same in English, for as long as a board is read without them.
+        "notes": notes,
+        "note": " ".join(MSG[key] for key in notes),
         "departures": [
             {key: value for key, value in row.items() if not key.startswith("_")}
             for row in departures
@@ -1037,7 +1080,7 @@ def _board_key(options: dict[str, Any]) -> str:
     change it."""
     data = {
         name: str(options.get(name) or "").strip()
-        for name in ("place", "lines", "direction", "from")
+        for name in ("place", "lines", "direction", "from", "title")
     }
     for name, default, lo, hi in (
         ("radius", 0, 0, 5000),
@@ -1062,7 +1105,9 @@ def fetch(
             if hit is not None and isinstance(hit.get("result"), dict):
                 return hit["result"]
         result = _fetch(options, ctx)
-        if "error" not in result:
+        # An outdated board is not stored: written anew, it would count as
+        # fresh for another STALE_OK_S each time the API is down.
+        if "error" not in result and not result.get("stale"):
             _cache_write(cache, {"result": result})
         return result
     except UpstreamError as err:

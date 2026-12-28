@@ -684,6 +684,129 @@ def test_a_route_check_that_ran_out_of_time_is_reported() -> None:
     assert not any(call.startswith("/trips/") for call in api.calls)
 
 
+# ------------------------------------------------------- what the review asked
+
+
+def test_the_callers_context_holds_in_every_worker_thread() -> None:
+    """The host keeps its network rules in a context variable. A thread of its
+    own starts without one, so the context is handed to each worker."""
+    import contextvars
+
+    module, _own_api = _load()
+    allowed = contextvars.ContextVar("allowed_hosts", default=None)
+    allowed.set({"v6.bvg.transport.rest"})
+    seen: list[set[str] | None] = []
+    module._in_parallel([1, 2, 3, 4, 5], lambda item: seen.append(allowed.get()) or item)
+    assert seen == [{"v6.bvg.transport.rest"}] * 5
+
+
+def test_an_outdated_board_is_not_stored_as_if_it_were_fresh() -> None:
+    """While the API is down, the last board is served for STALE_OK_S and not
+    a day longer, however often the cell is rendered meanwhile."""
+    api = FakeApi()
+    data_dir = Path(tempfile.mkdtemp())
+    options = {"place": "S Musterwald"}
+    assert _fetch(options, api=api, data_dir=data_dir)["departures"]
+    (board,) = data_dir.glob("board_*.json")
+    (departures,) = data_dir.glob("dep_*.json")
+    api.down = True
+    stale = _fetch(options, api=api, data_dir=data_dir)
+    assert stale["stale"] is True and stale["departures"]
+    # The stale board was not written back, so its file is still as old as
+    # the API's last answer. Six hours after that it is not served any more.
+    for path in (board, departures):
+        os.utime(path, (time.time() - 6 * 3600, time.time() - 6 * 3600))
+    result = _fetch(options, api=api, data_dir=data_dir)
+    assert "error" in result and "departures" not in result
+
+
+def test_a_remembered_miss_is_not_read_as_a_find_later_on() -> None:
+    """A miss is remembered for five minutes. Its file lives on after that,
+    and used to be read as a find: one without a stop's number."""
+    module, _own_api = _load()
+    cache = Path(tempfile.mkdtemp()) / "place_s-musterwaldh.json"
+    module._remember_miss(cache)
+    try:
+        module._lookup_read(cache, False)
+    except module.UpstreamError as err:
+        assert str(err) == "UNKNOWN_STOP"
+    else:
+        raise AssertionError("a miss within five minutes has to raise")
+    old = time.time() - module.MISS_TTL_S - 60
+    os.utime(cache, (old, old))
+    assert module._lookup_read(cache, False) is None
+
+
+def test_the_direction_counts_where_no_line_is_chosen() -> None:
+    result = _fetch({"place": "S Musterberg", "direction": "Musterhain"})
+    assert {row["dir"] for row in result["departures"]} == {"S Musterhain"}
+    assert all(row["line"] == "S8" for row in result["departures"])
+
+
+def test_the_notes_are_keys_in_the_order_they_came_up() -> None:
+    module, api = _load()
+
+    def flaky(path: str, *args: Any, **kwargs: Any) -> Any:
+        if path.startswith(f"/stops/{WEST_STREET}/departures"):
+            raise module.UpstreamError("UNREACHABLE")
+        return api(path, *args, **kwargs)
+
+    module._get_json = flaky
+    result = module.fetch(
+        {"place": "S Musterwald, Weststraße", "lines": "142"},
+        {},
+        ctx={"data_dir": tempfile.mkdtemp(), "fresh": True},
+    )
+    assert result["notes"] == ["SOME_STOPS_FAILED"]
+    assert result["note"] == "Some stops could not be loaded."
+    assert ("142", "Hauptplatz", "13:37") in _times(result)
+
+
+def test_a_title_of_the_cells_own_has_a_board_of_its_own() -> None:
+    module, _own_api = _load()
+    plain = {"place": "S Musterwald"}
+    assert module._board_key(plain) == module._board_key(dict(plain))
+    assert module._board_key(plain) != module._board_key({**plain, "title": "Home"})
+
+
+def test_expired_routes_are_removed_from_the_cache() -> None:
+    module, api = _load()
+    data_dir = Path(tempfile.mkdtemp())
+    options = {"place": "S Musterberg", "lines": "S8 via Musterbrücke"}
+    assert _fetch(options, api=api, data_dir=data_dir)["departures"]
+    routes = sorted(data_dir.glob("trip_*.json"))
+    assert routes
+    old = time.time() - module.TRIP_TTL_S - 60
+    os.utime(routes[0], (old, old))
+    (data_dir / "trip_gone.json.123.tmp").write_text("{}")
+    os.utime(data_dir / "trip_gone.json.123.tmp", (old, old))
+    # An hour has gone by since the last sweep.
+    os.utime(data_dir / "trips_swept", (old, old))
+    # The board itself is older than its minute: the next render builds it
+    # anew, from the routes it still has.
+    (board,) = data_dir.glob("board_*.json")
+    os.utime(board, (time.time() - 120, time.time() - 120))
+    assert _fetch(options, api=api, data_dir=data_dir, fresh=False)["departures"]
+    # The route that was out of time is gone from the cache and was asked of
+    # the API again; the half-written file of an interrupted write is gone too.
+    left = {path.name: path.stat().st_mtime for path in data_dir.glob("trip_*")}
+    assert "trip_gone.json.123.tmp" not in left
+    assert all(stamp > old for stamp in left.values())
+    assert len(left) == len(routes)
+    assert any(call.startswith("/trips/") for call in api.calls[-8:])
+    # The sweep leaves a mark and waits an hour before it runs again.
+    assert (data_dir / "trips_swept").exists()
+    (data_dir / "trip_late.json").write_text("{}")
+    os.utime(data_dir / "trip_late.json", (old, old))
+    os.utime(board, (time.time() - 120, time.time() - 120))
+    _fetch(options, api=api, data_dir=data_dir, fresh=False)
+    assert (data_dir / "trip_late.json").exists()
+    os.utime(data_dir / "trips_swept", (old, old))
+    os.utime(board, (time.time() - 120, time.time() - 120))
+    _fetch(options, api=api, data_dir=data_dir, fresh=False)
+    assert not (data_dir / "trip_late.json").exists()
+
+
 def test_answers_are_reused_between_renders() -> None:
     api = FakeApi()
     data_dir = Path(tempfile.mkdtemp())

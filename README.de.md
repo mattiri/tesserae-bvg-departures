@@ -49,7 +49,8 @@ und Spanisch.
 | `M4 > Zingster Str.` | nur Fahrten, deren Ziel den Text enthält; mehrere Ziele mit `\|` trennen |
 | `S3 via Ostbahnhof` | nur Fahrten, die auf dem Weg an dieser Station halten, egal wohin sie fahren (`über` geht statt `via` ebenfalls) |
 
-Eine Linie ohne eigene Regel nutzt das Feld „Richtung“.
+Eine Linie ohne eigene Regel nutzt das Feld „Richtung“; sind keine Linien
+angegeben, gilt „Richtung“ für die ganze Tafel.
 
 **Beispiel.** Von einer Adresse zu einer Station, die auf dem Weg liegt und nicht
 am Ende der Linie:
@@ -79,6 +80,10 @@ gezeigt, egal an welchem Ende der Linie sie hält.
   geplante Zeit.
 - Ausgefallene Abfahrten durchgestrichen und mit „fällt aus“ markiert.
 - Oben rechts, wann die Daten standen.
+- Unter dem Titel, was der Server über die Tafel mitzuteilen hat: eine
+  Haltestelle, die nicht geladen werden konnte, oder Fahrverläufe, die sich
+  nicht prüfen ließen. Eine kleine Zelle und ein Streifen zeigen diese Hinweise
+  unter den Abfahrten.
 
 | `md` | `sm` |
 | --- | --- |
@@ -102,8 +107,8 @@ gezeigt, egal an welchem Ende der Linie sie hält.
 - **Stabilität:** Weil die Schnittstelle inoffiziell ist, gilt das Widget nach
   den Stufen von Tesserae als „Best-effort“: im Alltag zuverlässig, aber es
   fällt aus, wann immer diese Schnittstelle ausfällt. Dann zeigt die Tafel die
-  zuletzt geladene Version bis zu sechs Stunden lang, gekennzeichnet mit
-  „veraltet“. Ist nichts gespeichert, erscheint eine Meldung.
+  zuletzt geladene Version bis zu sechs Stunden lang, in jeder Größe
+  gekennzeichnet mit „veraltet“. Ist nichts gespeichert, erscheint eine Meldung.
 - **Anfragen:** Der Tesserae-Server ruft die Schnittstelle ab, nicht das
   Display. Antworten werden eine Minute lang wiederverwendet. Bei „via“ wird der
   Fahrverlauf jeder Fahrt einmal abgefragt und zwölf Stunden lang gemerkt; der

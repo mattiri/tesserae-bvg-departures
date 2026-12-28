@@ -3,6 +3,37 @@
 All notable changes to this widget are documented here. The widget's version is
 the one in `plugin.json`.
 
+## [0.5.0] – 2026-12-28
+
+What the review for the community catalog asked for.
+
+### Fixed
+
+- The mark “outdated” is shown at every size, in a strip and in the fragments.
+  Before, a small cell could not tell old departures from current ones.
+- The last board is shown for no longer than six hours while the API is down.
+  Before, each time the cell was rendered in those hours could extend that time.
+- A stop that was not found is asked of the API again five minutes later.
+  Before, the remembered miss was read as a find after those five minutes,
+  which made the board fail.
+- The network rules of Tesserae hold for the requests the widget makes side by
+  side. Before, a worker thread started without them.
+- The option “Direction” counts for a board without lines as well.
+- A stop named in the cell is named in its rows, like one found around an
+  address. Before, its rows had no such label.
+- The messages of the server, such as a stop that could not be loaded or routes
+  that could not be checked, are shown beside departures too. Before, they were
+  shown only where the board was empty.
+- Two cells that differ only in their own title no longer share a cached title.
+
+### Changed
+
+- The files of the route cache, kept for twelve hours, are removed once an hour
+  once they have outlived that time.
+
+All notable changes to this widget are documented here. The widget's version is
+the one in `plugin.json`.
+
 ## [0.4.1] – 2026-12-28
 
 ### Fixed
