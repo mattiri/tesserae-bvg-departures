@@ -34,6 +34,16 @@ Tag the new version, take the checksum of its archive, and enter both in
 `catalog-entry.json`. Then open a pull request in `tesserae-widgets` that
 updates the entry and, if the board changed, the screenshot.
 
+The mirror carries commits and tags to GitHub, but no GitHub release. Make one
+by hand after each tag, with this version's part of `CHANGELOG.md` as its notes:
+
+```sh
+gh release create v0.6.0 --repo mattiri/tesserae-bvg-departures --title v0.6.0 \
+  --notes-file <this version's part of CHANGELOG.md> --verify-tag
+```
+
+The catalog installs the archive of the tag, which a release does not change.
+
 ## Stability
 
 The data comes from the unofficial API [`v6.bvg.transport.rest`](https://v6.bvg.transport.rest/).
