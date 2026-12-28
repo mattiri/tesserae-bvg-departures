@@ -669,6 +669,21 @@ def test_a_trip_that_cannot_be_looked_up_is_not_shown_and_is_reported() -> None:
     assert result["note"] == "Where the trains and buses are going could not be checked right now."
 
 
+def test_a_route_check_that_ran_out_of_time_is_reported() -> None:
+    """A slow API can use up the time for checking routes before the first
+    trip was looked at. The line is then left out, and the board says why."""
+    module, api = _load()
+    module.TRIP_BUDGET_S = 0
+    result = module.fetch(
+        {"place": "S Musterberg", "lines": "S8 via Musterbrücke"},
+        {},
+        ctx={"data_dir": tempfile.mkdtemp(), "fresh": True},
+    )
+    assert result["departures"] == []
+    assert result["note"] == module.MSG["TRIPS_FAILED"]
+    assert not any(call.startswith("/trips/") for call in api.calls)
+
+
 def test_answers_are_reused_between_renders() -> None:
     api = FakeApi()
     data_dir = Path(tempfile.mkdtemp())

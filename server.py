@@ -835,8 +835,12 @@ def _apply_rules(
     for rule in rules:
         rows = sorted(by_line.get(rule["line"], []), key=lambda row: row["ts"])
         if rule["via"]:
+            # Not one trip could be checked, or none of those checked could be:
+            # the line is missing from the board for that reason, which is
+            # said, instead of looking like it doesn't run.
+            candidates = len(rows)
             rows, checked, failed = _via_rows(rows, rule["via"], count, data_dir, fresh, deadline)
-            if checked and failed == checked:
+            if candidates and checked == failed:
                 note = MSG["TRIPS_FAILED"]
             for row in rows:
                 row["via"] = _clean(rule["via"])

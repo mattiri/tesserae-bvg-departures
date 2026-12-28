@@ -95,7 +95,7 @@ widget finds its stops.
 
 ### Testing
 
-- `tests/test_server.py`: 35 checks without internet, against a rebuilt BVG API
+- `tests/test_server.py`: 36 checks without internet, against a rebuilt BVG API
   with invented stops.
 - `tests/test_smoke.py`: the widget drawn at `xs`, `sm`, `md` and `lg` in English
   and German, and checks of the manifest and of the eleven languages against the

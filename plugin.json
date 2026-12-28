@@ -1,7 +1,7 @@
 {
   "tesserae_compat": "1.x",
   "name": "BVG, Departures",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "kind": "widget",
   "description": "Live departures with delays for Berlin and Brandenburg (BVG): a stop by name or number, the stops around a place, or chosen lines only. Uses the same realtime data as the BVG app; no API key.",
   "icon": "ph-bus",

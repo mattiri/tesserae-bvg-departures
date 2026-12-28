@@ -3,7 +3,15 @@
 All notable changes to this widget are documented here. The widget's version is
 the one in `plugin.json`.
 
-## [0.4.0] – not released yet
+## [0.4.1] – 2026-12-28
+
+### Fixed
+
+- A line with a `via` rule no longer disappears without a word when the BVG API
+  is slow and the time for checking routes runs out before the first trip could
+  be looked at. The board now says that the routes could not be checked.
+
+## [0.4.0] – 2026-12-13
 
 Prepared for the community catalog.
 
